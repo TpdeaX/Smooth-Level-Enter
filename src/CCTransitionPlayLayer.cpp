@@ -14,6 +14,29 @@ class LevelLayer : public cocos2d::CCNode {}; // gdguesser level page
 class ModSettingsPopup : public cocos2d::CCNode {}; // geode settings popup
 class ListCarouselLayer : public cocos2d::CCNode {};
 
+constexpr int ENTER_ACTION_TAG = 0x534c45;
+
+static void runEnterAction(cocos2d::CCNode* node, cocos2d::CCAction* action) {
+    action->setTag(ENTER_ACTION_TAG);
+    node->runAction(action);
+}
+
+// the enter actions are relative, so left running over a level reset they offset and rotate what was just reset
+void finishEnterAnimations(PlayLayer* playLayer) {
+    auto nodes = static_cast<cocos2d::CCArray*>(playLayer->getUserObject("entering"_spr));
+    if (!nodes) return;
+
+    for (auto node : geode::cocos::CCArrayExt<cocos2d::CCNode>(nodes)) {
+        while (auto action = static_cast<cocos2d::CCActionInterval*>(node->getActionByTag(ENTER_ACTION_TAG))) {
+            action->step(0.f); // the first step only starts the clock
+            action->step(action->getDuration());
+            node->stopAction(action);
+        }
+    }
+
+    playLayer->setUserObject("entering"_spr, nullptr);
+}
+
 void CCTransitionPlayLayer::onEnter() {
     CCScene::onEnter();
 
@@ -122,6 +145,12 @@ void CCTransitionPlayLayer::onEnter() {
         // playLayer->m_player1->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCScaleTo::create(m_fDuration, origP1Scale)));
         // playLayer->m_player1->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCRotateTo::create(m_fDuration, 0.f)));
     // }
+    // everything that gets an enter action, retained so finishEnterAnimations can't touch a freed node
+    auto entering = cocos2d::CCArray::create();
+    entering->addObject(playLayer->m_player1);
+    entering->addObject(playLayer->m_player2);
+    playLayer->setUserObject("entering"_spr, entering);
+
     this->walkInPlayer(playLayer->m_player1, startMode);
 
     // if (!this->walkInPlayer(playLayer->m_player2, startMode)) {
@@ -165,7 +194,8 @@ void CCTransitionPlayLayer::onEnter() {
         };
 
         // half the time is spent animating across the screen, and each object takes half the time to animate to its final pos
-        obj->runAction(cocos2d::CCSequence::createWithTwoActions(
+        entering->addObject(obj);
+        runEnterAction(obj, cocos2d::CCSequence::createWithTwoActions(
             cocos2d::CCDelayTime::create(percentage * .5f * m_fDuration),
             cocos2d::CCSpawn::create(
                 createBlockXEase(cocos2d::CCMoveBy::create(.5f * m_fDuration, { -50.f, 0.f })),
@@ -478,7 +508,7 @@ bool CCTransitionPlayLayer::walkInPlayer(PlayerObject* player, IconType gamemode
         // rotate in
         case IconType::Ball: {
             // s=r*theta or something so angle in radians=distance/radius
-            player->runAction(cocos2d::CCEaseBackOut::create(cocos2d::CCRotateBy::create(m_fDuration, distance / (30.f * player->m_vehicleSize) * kmPIUnder180)));
+            runEnterAction(player, cocos2d::CCEaseBackOut::create(cocos2d::CCRotateBy::create(m_fDuration, distance / (30.f * player->m_vehicleSize) * kmPIUnder180)));
             moveRightAction = cocos2d::CCEaseBackOut::create(moveRightAction);
         } break;
 
@@ -500,7 +530,7 @@ bool CCTransitionPlayLayer::walkInPlayer(PlayerObject* player, IconType gamemode
             break;
     }
 
-    player->runAction(moveRightAction);
+    runEnterAction(player, moveRightAction);
 
     return true;
 }
@@ -530,7 +560,7 @@ void CCTransitionPlayLayer::createWalkInAnimation(PlayerObject* player, float di
             auto squishDuration = m_fDuration * .25f;
 
             player->setRotation(-180.f);
-            player->runAction(cocos2d::CCSequence::create(
+            runEnterAction(player, cocos2d::CCSequence::create(
                 cocos2d::CCSpawn::createWithTwoActions(
                     cocos2d::CCRotateBy::create(jumpDuration, 180.f),
                     cocos2d::CCSequence::createWithTwoActions(
@@ -554,7 +584,7 @@ void CCTransitionPlayLayer::createWalkInAnimation(PlayerObject* player, float di
             auto rotateDuration = m_fDuration * .5f;
             auto resetDuration = m_fDuration * .5f;
 
-            player->runAction(cocos2d::CCSequence::createWithTwoActions(
+            runEnterAction(player, cocos2d::CCSequence::createWithTwoActions(
                 cocos2d::CCRotateBy::create(rotateDuration, distance / (30.f * player->m_vehicleSize) * kmPIUnder180),
                 cocos2d::CCSpawn::createWithTwoActions(
                     cocos2d::CCRotateTo::create(resetDuration, 0.f),
@@ -576,7 +606,7 @@ void CCTransitionPlayLayer::createWalkInAnimation(PlayerObject* player, float di
             player->setPositionY(newY);
             player->setRotation(-180.f);
 
-            player->runAction(cocos2d::CCSequence::create(
+            runEnterAction(player, cocos2d::CCSequence::create(
                 cocos2d::CCSpawn::createWithTwoActions(
                     cocos2d::CCRotateBy::create(throwDuration, -540.f),
                     cocos2d::CCSequence::createWithTwoActions(

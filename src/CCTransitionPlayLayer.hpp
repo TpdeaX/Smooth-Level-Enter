@@ -1,5 +1,8 @@
 #pragma once
 
+// jumps the level enter animations to their end state, call before anything resets those nodes
+void finishEnterAnimations(PlayLayer* playLayer);
+
 // this class should have zero members, since all that happens is the vtable gets replaced with this one
 // if we need members use the bytes in m_tColor or something
 class CCTransitionPlayLayer : public cocos2d::CCTransitionFade {
