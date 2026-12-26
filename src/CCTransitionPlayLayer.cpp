@@ -220,7 +220,6 @@ void CCTransitionPlayLayer::onEnter() {
             playLayer->m_shaderLayer->m_sprite->setBlendFunc(origShaderLayerBlendFunc);
 
             // that also means the song may no longer be at the start offset, so make startMusic prepare it again
-            FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(false);
             playLayer->m_musicPrepared = false;
 
             CCTransitionScene::finish();
@@ -260,6 +259,7 @@ void CCTransitionPlayLayer::onExit() {
     CCScene::onExit();
 
     cocos2d::CCTouchDispatcher::get()->setDispatchEvents(true);
+    FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(false);
 
     m_pInScene->onEnter();
 
