@@ -37,6 +37,17 @@ void finishEnterAnimations(PlayLayer* playLayer) {
     playLayer->setUserObject("entering"_spr, nullptr);
 }
 
+// Level Info Backgrounds already shows the level's background and ground, so those stay on screen
+// and the page is drawn on top of the level instead. needs the page to animate away
+static cocos2d::CCNode* getPageWithBackground(cocos2d::CCScene* scene) {
+    if (!geode::Mod::get()->getSettingValue<bool>("animate-out-level-page")) return nullptr;
+
+    for (auto layer : scene->getChildrenExt()) {
+        if (layer->getChildByID("alphalaneous.level_info_backgrounds/scroll-bg")) return layer;
+    }
+    return nullptr;
+}
+
 void CCTransitionPlayLayer::onEnter() {
     CCScene::onEnter();
 
@@ -68,18 +79,31 @@ void CCTransitionPlayLayer::onEnter() {
     auto rewindBackground = playLayer->getChildByID("undefined0.rewind/bg-gradient");
     if (rewindBackground) rewindBackground->setVisible(false);
 
+    auto pageWithBackground = getPageWithBackground(m_pOutScene);
+    if (pageWithBackground) {
+        for (auto node : {
+            pageWithBackground->getChildByID("alphalaneous.level_info_backgrounds/scroll-bg"),
+            pageWithBackground->getChildByID("background"),
+            static_cast<cocos2d::CCNode*>(pageWithBackground->getChildByType<cocos2d::CCLayerGradient>(0))
+        }) {
+            if (node) node->setVisible(false);
+        }
+    }
+
     // m_pInScene animations below (playlayer)
     auto winSize = cocos2d::CCDirector::get()->getWinSize();
 
-    playLayer->m_background->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
-    playLayer->m_background->setOpacity(0);
-    playLayer->m_background->runAction(cocos2d::CCSequence::createWithTwoActions(
-        cocos2d::CCDelayTime::create(m_fDuration * .5f),
-        cocos2d::CCFadeIn::create(m_fDuration * .5f)
-    ));
+    if (!pageWithBackground) {
+        playLayer->m_background->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
+        playLayer->m_background->setOpacity(0);
+        playLayer->m_background->runAction(cocos2d::CCSequence::createWithTwoActions(
+            cocos2d::CCDelayTime::create(m_fDuration * .5f),
+            cocos2d::CCFadeIn::create(m_fDuration * .5f)
+        ));
 
-    playLayer->m_groundLayer->setPositionY(playLayer->m_groundLayer->getPositionY() - 120.f);
-    playLayer->m_groundLayer->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCMoveBy::create(m_fDuration, { 0.f, 120.f })));
+        playLayer->m_groundLayer->setPositionY(playLayer->m_groundLayer->getPositionY() - 120.f);
+        playLayer->m_groundLayer->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCMoveBy::create(m_fDuration, { 0.f, 120.f })));
+    }
 
     playLayer->m_groundLayer2->setPositionY(playLayer->m_groundLayer2->getPositionY() + 120.f);
     playLayer->m_groundLayer2->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCMoveBy::create(m_fDuration, { 0.f, -120.f })));
@@ -129,10 +153,12 @@ void CCTransitionPlayLayer::onEnter() {
     playLayer->m_infoLabel->setPositionX(playLayer->m_infoLabel->getPositionX() - 50.f);
     playLayer->m_infoLabel->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCMoveBy::create(m_fDuration, { 50.f, 0.f })));
 
-    playLayer->m_shaderLayer->m_sprite->setOpacity(0);
-    playLayer->m_shaderLayer->m_sprite->runAction(cocos2d::CCFadeIn::create(m_fDuration));
     auto origShaderLayerBlendFunc = playLayer->m_shaderLayer->m_sprite->getBlendFunc();
-    playLayer->m_shaderLayer->m_sprite->setBlendFunc({ GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA }); // see CCTransitionPlayLayer::draw
+    if (!pageWithBackground) {
+        playLayer->m_shaderLayer->m_sprite->setOpacity(0);
+        playLayer->m_shaderLayer->m_sprite->runAction(cocos2d::CCFadeIn::create(m_fDuration));
+        playLayer->m_shaderLayer->m_sprite->setBlendFunc({ GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA }); // see CCTransitionPlayLayer::draw
+    }
 
     auto startMode = (IconType)playLayer->m_levelSettings->m_startMode;
     if (playLayer->m_startPosObject) startMode = (IconType)playLayer->m_startPosObject->m_startSettings->m_startMode;
@@ -219,7 +245,7 @@ void CCTransitionPlayLayer::onEnter() {
     // if background is included in shaderlayer then force levelinfolayer into it so lens circle works properly
     // this works surprisingly well as long as nobody else touches it
     // keep in mind this is not correct if the z orders are updated
-    bool isBackgroundIncluded = playLayer->m_shaderLayer->m_state.m_minBlendingLayer <= 1;
+    bool isBackgroundIncluded = !pageWithBackground && playLayer->m_shaderLayer->m_state.m_minBlendingLayer <= 1;
     if (isBackgroundIncluded) {
         playLayer->m_shaderLayer->m_pChildren->addObject(m_pOutScene);
     }
@@ -269,6 +295,12 @@ void CCTransitionPlayLayer::update(float dt) {
 
 void CCTransitionPlayLayer::draw() {
     auto playLayer = m_pInScene->getChildByType<PlayLayer>(0);
+
+    if (getPageWithBackground(m_pOutScene)) {
+        m_pInScene->visit();
+        m_pOutScene->visit();
+        return;
+    }
 
     // keep in mind we have two of the SAME out scenes drawing - one drawn first, then one put in shaderlayer
     // the one put in shaderlayer will be drawn with the correct scale for the pixelate shader
@@ -745,6 +777,12 @@ void CCTransitionPlayLayerExit::onEnter() {
 
     if (auto rewindBackground = playLayer->getChildByID("undefined0.rewind/bg-gradient")) rewindBackground->setVisible(false);
     hideEffects(playLayer);
+
+    // Level Info Backgrounds draws the same background and ground on the page, show those right away
+    if (getPageWithBackground(m_pInScene)) {
+        playLayer->m_background->setVisible(false);
+        playLayer->m_groundLayer->setVisible(false);
+    }
 
     playLayer->m_background->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
     runExitAction(playLayer->m_background, fadeOut(duration * .5f));
