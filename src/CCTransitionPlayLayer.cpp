@@ -66,6 +66,9 @@ void CCTransitionPlayLayer::onEnter() {
     fakeChildren->addObject(m_pInScene);
     this->setUserObject("geode.devtools/extra-children", fakeChildren);
 
+    // something like a music preview mod can start the level song during the transition, keep it silent until the level starts
+    FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(true);
+
     m_pOutScene->onExitTransitionDidStart();
     m_pInScene->resumeSchedulerAndActions(); // call instead of onEnter
     setFakeIsRunningRecursive(m_pInScene, true);
@@ -277,6 +280,9 @@ void CCTransitionPlayLayer::onEnter() {
             playLayer->m_shaderLayer->m_sprite->stopAllActions();
             playLayer->m_shaderLayer->m_sprite->setOpacity(255);
 
+            // that also means the song may no longer be at the start offset, so make startMusic prepare it again
+            playLayer->m_musicPrepared = false;
+
             CCTransitionScene::finish();
             if (rewindBackground) rewindBackground->setVisible(true);
             if (!isPlayer2Running) setFakeIsRunningRecursive(playLayer->m_player2, false);
@@ -320,6 +326,7 @@ void CCTransitionPlayLayer::onExit() {
     CCScene::onExit();
 
     cocos2d::CCTouchDispatcher::get()->setDispatchEvents(true);
+    FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(false);
 
     m_pInScene->onEnter();
 
