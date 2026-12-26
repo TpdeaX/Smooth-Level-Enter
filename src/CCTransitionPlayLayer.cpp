@@ -32,6 +32,9 @@ void CCTransitionPlayLayer::onEnter() {
     fakeChildren->addObject(m_pInScene);
     this->setUserObject("geode.devtools/extra-children", fakeChildren);
 
+    // something like a music preview mod can start the level song during the transition, keep it silent until the level starts
+    FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(true);
+
     m_pOutScene->onExitTransitionDidStart();
     m_pInScene->resumeSchedulerAndActions(); // call instead of onEnter
     setFakeIsRunningRecursive(m_pInScene, true);
@@ -215,6 +218,10 @@ void CCTransitionPlayLayer::onEnter() {
             playLayer->m_uiTriggerUI->setContentSize({ 0.f, 0.f });
 
             playLayer->m_shaderLayer->m_sprite->setBlendFunc(origShaderLayerBlendFunc);
+
+            // that also means the song may no longer be at the start offset, so make startMusic prepare it again
+            FMODAudioEngine::get()->m_backgroundMusicChannel->setPaused(false);
+            playLayer->m_musicPrepared = false;
 
             CCTransitionScene::finish();
             if (rewindBackground) rewindBackground->setVisible(true);
