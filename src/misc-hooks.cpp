@@ -3,6 +3,7 @@
 #include <Geode/modify/CCDelayTime.hpp>
 #include <Geode/modify/CCFadeIn.hpp>
 #include <Geode/modify/FMODAudioEngine.hpp>
+#include "CCTransitionPlayLayer.hpp"
 
 // lol i love this file
 
@@ -50,6 +51,12 @@ class $modify(PlayLayer) {
         if (g_noCCDelayHook) (void)g_noCCDelayHook->enable();
         PlayLayer::setupHasCompleted();
         if (g_noCCDelayHook) (void)g_noCCDelayHook->disable();
+    }
+
+    // restarting or switching startpos during the transition
+    void resetLevel() {
+        finishEnterAnimations(this);
+        PlayLayer::resetLevel();
     }
 };
 
