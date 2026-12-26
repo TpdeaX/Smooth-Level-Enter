@@ -35,6 +35,12 @@
             "description": "Whether to animate out the level page.",
             "default": true
         },
+        "smooth-level-exit": {
+            "name": "Smooth Exit",
+            "type": "bool",
+            "description": "Also transition smoothly out of a level.",
+            "default": true
+        },
         "legacy-easing": {
             "name": "Legacy Easing",
             "type": "bool",

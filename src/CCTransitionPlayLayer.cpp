@@ -230,7 +230,7 @@ void CCTransitionPlayLayer::onEnter() {
     m_pOutScene->setContentSize(winSize);
 
     if (geode::Mod::get()->getSettingValue<bool>("animate-out-level-page")) {
-        this->animateOutScene();
+        animatePage(m_pOutScene, m_fDuration, false);
     }
 
     this->runAction(cocos2d::CCSequence::createWithTwoActions(
@@ -297,7 +297,7 @@ void CCTransitionPlayLayer::onExit() {
     m_pInScene->onEnterTransitionDidFinish();
 }
 
-void CCTransitionPlayLayer::animateOutScene() {
+void CCTransitionPlayLayer::animatePage(cocos2d::CCScene* scene, float duration, bool entering) {
     std::vector<cocos2d::CCNode*> up;
     std::vector<cocos2d::CCNode*> down;
     std::vector<cocos2d::CCNode*> left;
@@ -316,7 +316,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         for (int i = 0; i < menu->getChildrenCount(); i++) menu->getChildByIndex(i)->setPosition(menu->convertToNodeSpace(positions[i]));
     };
 
-    auto levelInfoLayer = m_pOutScene->getChildByType<LevelInfoLayer>(0);
+    auto levelInfoLayer = scene->getChildByType<LevelInfoLayer>(0);
     if (levelInfoLayer) {
         if (auto node = levelInfoLayer->getChildByID("copy-indicator")) up.push_back(node);
         if (auto node = levelInfoLayer->getChildByID("length-icon")) right.push_back(node);
@@ -359,7 +359,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(levelInfoLayer->getChildByID("play-menu"));
     }
 
-    auto editLevelLayer = m_pOutScene->getChildByType<EditLevelLayer>(0);
+    auto editLevelLayer = scene->getChildByType<EditLevelLayer>(0);
     if (editLevelLayer) {
         if (auto node = editLevelLayer->getChildByID("level-name-background")) up.push_back(node);
         if (auto node = editLevelLayer->getChildByID("description-background")) up.push_back(node);
@@ -382,7 +382,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(editLevelLayer->getChildByID("info-button-menu"));
     }
 
-    auto levelSelectLayer = m_pOutScene->getChildByType<LevelSelectLayer>(0);
+    auto levelSelectLayer = scene->getChildByType<LevelSelectLayer>(0);
     if (levelSelectLayer) {
         if (auto node = levelSelectLayer->getChildByID("ground-layer")) down.push_back(node);
         if (auto node = levelSelectLayer->getChildByID("levels-list")) scale.push_back(node);
@@ -397,7 +397,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(levelSelectLayer->getChildByID("arrows-menu"));
     }
 
-    auto levelAreaInnerLayer = m_pOutScene->getChildByType<LevelAreaInnerLayer>(0);
+    auto levelAreaInnerLayer = scene->getChildByType<LevelAreaInnerLayer>(0);
     if (levelAreaInnerLayer) {
         // this used to list out every node in main-node but i couldnt be bothered
         if (auto node = levelAreaInnerLayer->getChildByID("main-node")) scale.push_back(node);
@@ -406,7 +406,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(levelAreaInnerLayer->getChildByID("back-menu"));
     }
 
-    auto secretLayer2 = m_pOutScene->getChildByType<SecretLayer2>(0);
+    auto secretLayer2 = scene->getChildByType<SecretLayer2>(0);
     if (secretLayer2) {
         if (auto node = secretLayer2->getChildByID("textbox-background")) down.push_back(node);
         if (auto node = secretLayer2->getChildByID("vault-name")) up.push_back(node);
@@ -421,7 +421,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(secretLayer2->getChildByID("menu"));
     }
 
-    auto gdgLevelLayer = m_pOutScene->getChildByType<LevelLayer>(0);
+    auto gdgLevelLayer = scene->getChildByType<LevelLayer>(0);
     if (gdgLevelLayer) {
         if (auto node = gdgLevelLayer->getChildByID("side-art-bottom-left")) left.push_back(node);
         if (auto node = gdgLevelLayer->getChildByID("side-art-bottom-right")) right.push_back(node);
@@ -438,7 +438,7 @@ void CCTransitionPlayLayer::animateOutScene() {
         fixMenuAnchorPoint(gdgLevelLayer->getChildByID("button-menu"));
     }
 
-    auto carouselLayer = m_pOutScene->getChildByType<ListCarouselLayer>(0);
+    auto carouselLayer = scene->getChildByType<ListCarouselLayer>(0);
     if (carouselLayer) {
         if (auto node = carouselLayer->getChildByID("ground-layer")) down.push_back(node);
         if (auto node = carouselLayer->getChildByID("title-label")) up.push_back(node);
@@ -458,13 +458,33 @@ void CCTransitionPlayLayer::animateOutScene() {
         if (auto node = carouselLayer->getChildByID("scroll-layer")) scale.push_back(node);
     }
 
-    if (auto modSettingsPopup = m_pOutScene->getChildByType<ModSettingsPopup>(0)) scale.push_back(modSettingsPopup);
+    if (auto modSettingsPopup = scene->getChildByType<ModSettingsPopup>(0)) scale.push_back(modSettingsPopup);
 
-    for (auto node : up) node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCMoveBy::create(m_fDuration, { 0.f, 150.f })));
-    for (auto node : down) node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCMoveBy::create(m_fDuration, { 0.f, -150.f })));
-    for (auto node : left) node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCMoveBy::create(m_fDuration, { -150.f, 0.f })));
-    for (auto node : right) node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCMoveBy::create(m_fDuration, { 150.f, 0.f })));
-    for (auto node : scale) node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCScaleBy::create(m_fDuration, 1.5f, 1.5f)));
+    auto move = [duration, entering](std::vector<cocos2d::CCNode*> const& nodes, cocos2d::CCPoint offset) {
+        for (auto node : nodes) {
+            if (entering) {
+                node->setPosition(node->getPosition() + offset);
+                node->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCMoveBy::create(duration, -offset)));
+            }
+            else node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCMoveBy::create(duration, offset)));
+        }
+    };
+
+    move(up, { 0.f, 150.f });
+    move(down, { 0.f, -150.f });
+    move(left, { -150.f, 0.f });
+    move(right, { 150.f, 0.f });
+
+    for (auto node : scale) {
+        if (entering) {
+            auto scaleX = node->getScaleX();
+            auto scaleY = node->getScaleY();
+            node->setScaleX(scaleX * 1.5f);
+            node->setScaleY(scaleY * 1.5f);
+            node->runAction(cocos2d::CCEaseExponentialOut::create(cocos2d::CCScaleTo::create(duration, scaleX, scaleY)));
+        }
+        else node->runAction(cocos2d::CCEaseExponentialIn::create(cocos2d::CCScaleBy::create(duration, 1.5f, 1.5f)));
+    }
 }
 
 bool CCTransitionPlayLayer::walkInPlayer(PlayerObject* player, IconType gamemode) {
@@ -635,4 +655,223 @@ void CCTransitionPlayLayer::createWalkInAnimation(PlayerObject* player, float di
     }
 
     (*moveRightAction)->m_fDuration = moveRightDurationLength;
+}
+
+bool CCTransitionPlayLayerExit::supports(cocos2d::CCScene* scene) {
+    return scene->getChildByType<LevelInfoLayer>(0)
+        || scene->getChildByType<EditLevelLayer>(0)
+        || scene->getChildByType<LevelSelectLayer>(0)
+        || scene->getChildByType<LevelAreaInnerLayer>(0)
+        || scene->getChildByType<SecretLayer2>(0)
+        || scene->getChildByType<LevelLayer>(0)
+        || scene->getChildByType<ListCarouselLayer>(0);
+}
+
+// the game may be paused, which leaves the actions of a node paused too
+static void runExitAction(cocos2d::CCNode* node, cocos2d::CCAction* action) {
+    node->runAction(action);
+    node->resumeSchedulerAndActions();
+}
+
+// trails and particles can't be animated with the rest, and would stay over the page until the end
+static void hideEffects(cocos2d::CCNode* node) {
+    if (
+        geode::cast::typeinfo_cast<cocos2d::CCParticleSystem*>(node)
+        || geode::cast::typeinfo_cast<cocos2d::CCMotionStreak*>(node)
+        || geode::cast::typeinfo_cast<cocos2d::CCDrawNode*>(node)
+    ) {
+        node->setVisible(false);
+        return;
+    }
+
+    for (auto child : node->getChildrenExt()) hideEffects(child);
+}
+
+static void walkOutPlayer(PlayerObject* player, float duration) {
+    if (!player->isVisible() || !player->getParent()) return;
+
+    auto winSize = cocos2d::CCDirector::get()->getWinSize();
+    auto pos = player->getParent()->convertToWorldSpace(player->getPosition());
+    if (pos.x <= -15.f || pos.x >= winSize.width + 15.f || pos.y <= -15.f || pos.y >= winSize.height + 15.f) return;
+
+    // leave from the side walkInPlayer would have entered from
+    auto endX = pos.x < winSize.width / 2.f ? std::min(pos.x - 134.f, -30.f) : std::max(pos.x + 134.f, winSize.width + 30.f);
+    auto distance = player->getParent()->convertToNodeSpace({ endX, 0.f }).x - player->getPositionX();
+
+    cocos2d::CCActionInterval* move = cocos2d::CCMoveBy::create(duration, { distance, 0.f });
+    runExitAction(player, cocos2d::CCEaseSineIn::create(move));
+
+    if (player->m_isRobot) player->m_robotSprite->runAnimationForced("run");
+    else if (player->m_isSpider) player->m_spiderSprite->runAnimationForced("walk");
+    else runExitAction(player, cocos2d::CCEaseSineIn::create(cocos2d::CCRotateBy::create(duration, distance / (30.f * player->m_vehicleSize) * kmPIUnder180)));
+
+    // turn around to walk back
+    if ((player->m_isRobot || player->m_isSpider) && distance < 0.f) {
+        player->m_mainLayer->setScaleX(-player->m_mainLayer->getScaleX());
+    }
+}
+
+void CCTransitionPlayLayerExit::onEnter() {
+    CCScene::onEnter();
+
+    if (geode::Mod::get()->getSettingValue<bool>("override-length")) {
+        m_fDuration = 1.f;
+    }
+    auto duration = m_fDuration;
+
+#ifdef NDEBUG
+    cocos2d::CCTouchDispatcher::get()->setDispatchEvents(false);
+#else
+    cocos2d::CCTouchDispatcher::get()->setDispatchEvents(true);
+#endif
+
+    auto fakeChildren = cocos2d::CCArray::createWithCapacity(2);
+    fakeChildren->addObject(m_pOutScene);
+    fakeChildren->addObject(m_pInScene);
+    this->setUserObject("geode.devtools/extra-children", fakeChildren);
+
+    m_pOutScene->onExitTransitionDidStart();
+    m_pInScene->resumeSchedulerAndActions(); // call instead of onEnter
+    setFakeIsRunningRecursive(m_pInScene, true);
+
+    // onQuit already unscheduled it, so nothing in the level moves on its own anymore
+    auto playLayer = m_pOutScene->getChildByType<PlayLayer>(0);
+    auto winSize = cocos2d::CCDirector::get()->getWinSize();
+
+    auto easeIn = [duration](cocos2d::CCActionInterval* action) {
+        return cocos2d::CCEaseExponentialIn::create(action);
+    };
+    auto fadeOut = [](float time) { return cocos2d::CCFadeTo::create(time, 0); };
+
+    if (auto rewindBackground = playLayer->getChildByID("undefined0.rewind/bg-gradient")) rewindBackground->setVisible(false);
+    hideEffects(playLayer);
+
+    playLayer->m_background->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
+    runExitAction(playLayer->m_background, fadeOut(duration * .5f));
+
+    runExitAction(playLayer->m_groundLayer, easeIn(cocos2d::CCMoveBy::create(duration, { 0.f, -120.f })));
+    runExitAction(playLayer->m_groundLayer2, easeIn(cocos2d::CCMoveBy::create(duration, { 0.f, 120.f })));
+
+    if (playLayer->m_middleground) {
+        for (auto batch : { playLayer->m_middleground->m_mg1BatchNode, playLayer->m_middleground->m_mg2BatchNode }) {
+            for (auto sprite : batch->getChildrenExt()) {
+                runExitAction(sprite, fadeOut(duration));
+                runExitAction(sprite, easeIn(cocos2d::CCMoveBy::create(duration, { 500.f, 0.f })));
+            }
+        }
+    }
+
+    runExitAction(playLayer->m_attemptLabel, fadeOut(duration * .5f));
+    runExitAction(playLayer->m_uiLayer, easeIn(cocos2d::CCScaleTo::create(duration, 0.f)));
+
+    if (auto megahackUI = playLayer->getChildByType<status::Manager>(0)) {
+        megahackUI->setAnchorPoint({ .5f, .5f });
+        megahackUI->setPosition(winSize / 2.f);
+        runExitAction(megahackUI, easeIn(cocos2d::CCScaleTo::create(duration, 0.f)));
+    }
+
+    playLayer->m_uiTriggerUI->setAnchorPoint({ .5f, .5f });
+    playLayer->m_uiTriggerUI->setPosition(winSize / 2.f);
+    playLayer->m_uiTriggerUI->setContentSize(winSize);
+    runExitAction(playLayer->m_uiTriggerUI, easeIn(cocos2d::CCScaleTo::create(duration, 0.f)));
+
+    for (auto node : { static_cast<cocos2d::CCNode*>(playLayer->m_progressBar), static_cast<cocos2d::CCNode*>(playLayer->m_percentageLabel), static_cast<cocos2d::CCNode*>(playLayer->m_infoLabel) }) {
+        if (node) runExitAction(node, cocos2d::CCEaseExponentialOut::create(cocos2d::CCScaleTo::create(duration * .5f, 0.f)));
+    }
+
+    // the menus over the level, the quit button was pressed in one of these
+    for (auto parent : { static_cast<cocos2d::CCNode*>(m_pOutScene), static_cast<cocos2d::CCNode*>(playLayer) }) {
+        for (cocos2d::CCLayerColor* menu : {
+            static_cast<cocos2d::CCLayerColor*>(parent->getChildByType<PauseLayer>(0)),
+            static_cast<cocos2d::CCLayerColor*>(parent->getChildByType<EndLevelLayer>(0))
+        }) {
+            if (!menu) continue;
+            runExitAction(menu, fadeOut(duration * .25f));
+            runExitAction(menu, cocos2d::CCEaseExponentialOut::create(cocos2d::CCScaleTo::create(duration * .5f, 0.f)));
+        }
+    }
+
+    auto shaderSprite = playLayer->m_shaderLayer->m_sprite;
+    auto origShaderLayerBlendFunc = shaderSprite->getBlendFunc();
+    shaderSprite->stopAllActions();
+    shaderSprite->setOpacity(255);
+    shaderSprite->setBlendFunc({ GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA }); // see CCTransitionPlayLayerExit::draw
+    runExitAction(shaderSprite, cocos2d::CCFadeOut::create(duration));
+
+    bool isPlayer2Running = playLayer->m_player2->isRunning();
+    setFakeIsRunningRecursive(playLayer->m_player2, true);
+    walkOutPlayer(playLayer->m_player1, duration);
+    walkOutPlayer(playLayer->m_player2, duration);
+
+    // objects, the right side of the screen leaves first
+    bool useLegacyEase = geode::Mod::get()->getSettingValue<bool>("legacy-easing");
+
+    for (int i = 0; i < playLayer->m_activeObjectsCount; i++) {
+        auto obj = playLayer->m_activeObjects[i];
+        if (!obj || !obj->getParent()) continue;
+
+        auto percentage = std::clamp(obj->getParent()->convertToWorldSpace(obj->getPosition()).x / winSize.width, 0.f, 1.f);
+
+        auto createBlockXEase = [useLegacyEase](cocos2d::CCActionInterval* action) -> cocos2d::CCActionInterval* {
+            if (useLegacyEase) return cocos2d::CCEaseBounceIn::create(action);
+            else return cocos2d::CCEaseSineIn::create(action);
+        };
+
+        runExitAction(obj, cocos2d::CCSequence::createWithTwoActions(
+            cocos2d::CCDelayTime::create((1.f - percentage) * .5f * duration),
+            cocos2d::CCSpawn::create(
+                createBlockXEase(cocos2d::CCMoveBy::create(.5f * duration, { 50.f, 0.f })),
+                easeIn(cocos2d::CCMoveBy::create(.5f * duration, { 0.f, -100.f })),
+                cocos2d::CCEaseSineIn::create(cocos2d::CCScaleTo::create(.5f * duration, 0.f, 0.f)),
+                cocos2d::CCEaseSineIn::create(cocos2d::CCRotateBy::create(.5f * duration, 50.f, 50.f)),
+                fadeOut(.5f * duration),
+                nullptr
+            )
+        ));
+    }
+
+    for (auto [i, gradient] : geode::cocos::CCDictionaryExt<int, GJGradientLayer>(playLayer->m_gradientLayers)) {
+        runExitAction(gradient, fadeOut(duration));
+    }
+
+    if (geode::Mod::get()->getSettingValue<bool>("animate-out-level-page")) {
+        animatePage(m_pInScene, duration, true);
+    }
+
+    this->runAction(cocos2d::CCSequence::createWithTwoActions(
+        cocos2d::CCDelayTime::create(duration),
+
+        // cleanup
+        geode::cocos::CallFuncExt::create([=, this] {
+            setFakeIsRunningRecursive(m_pInScene, false);
+            if (!isPlayer2Running) setFakeIsRunningRecursive(playLayer->m_player2, false);
+
+            playLayer->m_uiTriggerUI->setPosition({ 0.f, 0.f });
+            playLayer->m_uiTriggerUI->setContentSize({ 0.f, 0.f });
+
+            shaderSprite->stopAllActions();
+            shaderSprite->setBlendFunc(origShaderLayerBlendFunc);
+            shaderSprite->setOpacity(255);
+
+            CCTransitionScene::finish(); // also hides the out scene
+        })
+    ));
+
+    playLayer->updateShaderLayer(0.f);
+    this->scheduleUpdate();
+}
+
+void CCTransitionPlayLayerExit::update(float dt) {
+    m_pOutScene->getChildByType<PlayLayer>(0)->updateShaderLayer(0.f);
+}
+
+void CCTransitionPlayLayerExit::draw() {
+    auto playLayer = m_pOutScene->getChildByType<PlayLayer>(0);
+
+    // the level leaves on top of the page
+    m_pInScene->visit();
+
+    glBlendColor(.0f, .0f, .0f, playLayer->m_shaderLayer->m_sprite->getOpacity() / 255.f);
+    m_pOutScene->visit();
+    glBlendColor(0.f, 0.f, 0.f, 0.f);
 }
